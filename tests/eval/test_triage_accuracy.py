@@ -80,9 +80,7 @@ def test_triage_agrees_when_llm_returns_expected(case: TriageCase, monkeypatch):
     triage_input = _case_to_triage_input(case)
     result = classify_text(triage_input)
 
-    # For ATS-5 cases, the safety lock prevents LLM override, so the result
-    # should always match (LLM returned expected, rules likely agree).
-    # For other ATS levels, the rule-based prior and LLM are combined.
+    # The most urgent of the rule floor and the LLM wins, at every level.
     assert result.ats_category in ("ATS-1", "ATS-2", "ATS-3", "ATS-4", "ATS-5")
     assert result.confidence in ("low", "medium", "high")
 

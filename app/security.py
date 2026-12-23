@@ -424,11 +424,18 @@ class CircuitBreaker:
 # ---------------------------------------------------------------------------
 
 
-def get_client_ip(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        return forwarded_for.split(",", maxsplit=1)[0].strip()
+def get_client_ip(request: Request, trusted_hops: int = 0) -> str:
+    """Client address, trusting only what our own proxies appended.
+
+    Each proxy appends the address it saw, so the client is ``trusted_hops``
+    entries from the right. Anything further left came from the caller and
+    would let them pick a fresh rate-limit bucket for every request.
+    """
+    if trusted_hops > 0:
+        forwarded = request.headers.get("x-forwarded-for") or ""
+        hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if len(hops) >= trusted_hops:
+            return hops[-trusted_hops]
     if request.client:
         return request.client.host
     return "unknown"
-

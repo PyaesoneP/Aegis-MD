@@ -8,6 +8,14 @@ from app.models import (
     TriageResult,
     VisionResult,
 )
+from app.rules import (
+    ABDOMINAL_PAIN_TERMS,
+    HEAD_INJURY_TERMS,
+    context_floor,
+    matches,
+    strip_negated,
+    vitals_floor,
+)
 
 
 DISCLAIMER = (
@@ -32,6 +40,11 @@ ATS1_TERMS = (
     "apnoeic",
     "apneic",
     "cardiorespiratory arrest",
+    "not breathing",
+    "stopped breathing",
+    "unconscious",
+    "pulseless",
+    "no pulse",
 )
 
 # ATS-2 discriminators: imminently life-threatening
@@ -67,6 +80,42 @@ ATS2_TERMS = (
     "penetrating trauma",
     "head injury with",
     "confused at scene",
+    # Plain-language and reduced-consciousness wording
+    "short of breath",
+    "difficulty breathing",
+    "chest tightness",
+    "chest pressure",
+    "pressure in chest",
+    "drowsy",
+    "confused",
+    "confusion",
+    "collapse",
+    "suicidality",
+    "facial droop",
+    "slurred speech",
+    "vomiting blood",
+    "coughing blood",
+)
+
+# ATS-3 discriminators: outrank any low-acuity wording in the same complaint
+ATS3_TERMS = (
+    "rigor",
+    "syncope",
+    "fainted",
+    "high fever",
+)
+
+# Findings that make an otherwise administrative ATS-5 visit clinical
+ATS5_BLOCKERS = (
+    "fever",
+    "febrile",
+    "pus",
+    "purulent",
+    "bleeding",
+    "spreading",
+    "swelling",
+    "worsening",
+    "infected",
 )
 
 # ATS-4 discriminators: less urgent — normal vitals, minor complaints
@@ -134,8 +183,12 @@ def classify_text(
     Tier 2 — LLM only (no retrieval, handled internally by rag_response)
     Tier 3 — Rule-based fallback (keyword matching only)
     """
-    text = triage_input.chief_complaint.lower()
-    rule_ats = _select_ats(text)
+    rule_ats = _select_ats(triage_input.chief_complaint)
+    floor_reason: str | None = None
+    asserted = strip_negated(triage_input.chief_complaint.lower(), _ALL_TERMS)
+    for floor in (vitals_floor(triage_input), context_floor(triage_input, asserted)):
+        if floor is not None and ATS_RANK[floor[0]] > ATS_RANK[rule_ats]:
+            rule_ats, floor_reason = floor
 
     # ── Consolidate vision findings for the LLM prompt ───────────────
     vision_findings: str | None = None
@@ -155,12 +208,10 @@ def classify_text(
             vision_findings=vision_findings,
         )
     except LLMError:
-        return _rule_based_result(rule_ats, triage_input)
+        return _rule_based_result(rule_ats, triage_input, floor_reason)
 
-    ats = rule_ats
-    # ── LLM may upgrade urgency but cannot override a definitive ATS-5 ──
-    if rule_ats != "ATS-5":
-        ats = _highest_ats(rule_ats, rag_result.ats_category)
+    # ── The most urgent signal always wins, whichever layer raised it ──
+    ats = _highest_ats(rule_ats, rag_result.ats_category)
     rationale = rag_result.rationale
 
     if ats != rag_result.ats_category:
@@ -168,6 +219,8 @@ def classify_text(
             f" Local triage safeguards raised the final ATS category from "
             f"{rag_result.ats_category} to {ats}."
         )
+        if floor_reason:
+            rationale += f" Triggered by {floor_reason}."
 
     # ── Age / comorbidity escalation note ────────────────────────────
     if triage_input.age >= 65:
@@ -224,15 +277,27 @@ def classify_vision(
         )
 
 
+_ALL_TERMS = (
+    ATS1_TERMS + ATS2_TERMS + ATS3_TERMS + ATS4_TERMS + ATS5_TERMS + ATS5_BLOCKERS
+    + HEAD_INJURY_TERMS + ABDOMINAL_PAIN_TERMS
+)
+
+
 def _select_ats(text: str) -> ATSCategory:
     """Rule-based ATS classification from chief complaint keywords."""
-    if any(term in text for term in ATS1_TERMS):
+    lowered = text.lower()
+    # Low-acuity phrases may themselves contain a negation ("rash no fever"),
+    # so they are matched on the original text; urgent ones are not.
+    asserted = strip_negated(lowered, _ALL_TERMS)
+    if matches(asserted, ATS1_TERMS) or matches(lowered, ("no pulse",)):
         return "ATS-1"
-    if any(term in text for term in ATS2_TERMS):
+    if matches(asserted, ATS2_TERMS):
         return "ATS-2"
-    if any(term in text for term in ATS5_TERMS):
-        return "ATS-5"
-    if any(term in text for term in ATS4_TERMS):
+    if matches(asserted, ATS3_TERMS):
+        return "ATS-3"
+    if matches(lowered, ATS5_TERMS):
+        return "ATS-3" if matches(asserted, ATS5_BLOCKERS) else "ATS-5"
+    if matches(lowered, ATS4_TERMS):
         return "ATS-4"
     # Default: ATS-3 covers most undifferentiated presentations.
     return "ATS-3"
@@ -321,6 +386,7 @@ def merge_triage_results(
 def _rule_based_result(
     rule_ats: ATSCategory,
     triage_input: TriageInput,
+    floor_reason: str | None = None,
 ) -> TriageResult:
     """Fallback result when LLM is entirely unavailable (Tier 3 degradation).
 
@@ -329,9 +395,13 @@ def _rule_based_result(
     inference was unavailable.
     """
     rationale = (
-        f"Rule-based ATS classification (LLM unavailable): "
-        f"chief complaint keywords matched the '{rule_ats}' tier. "
-        "No guideline citations or AI-generated rationale are available. "
+        "Rule-based ATS classification (LLM unavailable): "
+        + (
+            f"patient findings ({floor_reason}) set the '{rule_ats}' tier. "
+            if floor_reason
+            else f"chief complaint keywords matched the '{rule_ats}' tier. "
+        )
+        + "No guideline citations or AI-generated rationale are available. "
         "This is a degraded assessment — seek professional medical evaluation."
     )
 
