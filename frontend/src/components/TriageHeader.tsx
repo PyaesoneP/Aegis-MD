@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../lib/api'
+import { ATS_LEVELS } from '../lib/ats'
 
 type HealthStatus = 'ok' | 'error' | 'checking'
 
 const dotColors: Record<HealthStatus, string> = {
-  ok: 'bg-safe',
-  error: 'bg-critical',
-  checking: 'bg-muted animate-breath',
+  ok: 'bg-[#34d399]',
+  error: 'bg-[#f87171]',
+  checking: 'bg-mist',
 }
 
 const dotLabels: Record<HealthStatus, string> = {
-  ok: 'API reachable',
-  error: 'API unreachable',
-  checking: 'Checking API status',
+  ok: 'Server ready',
+  error: 'Server unreachable',
+  checking: 'Checking server',
 }
 
 export function TriageHeader() {
@@ -37,27 +38,20 @@ export function TriageHeader() {
   }, [])
 
   return (
-    <header className="glass sticky top-0 z-40 border-b border-white/20 transition-shadow">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted font-display">
-            Aegis-MD
-          </p>
-          <h1 className="mt-1 text-xl font-bold tracking-tight text-ink font-sans">
-            ED Triage Console
-          </h1>
-        </div>
-        <div className="flex items-center gap-2 rounded-full border border-border/60 bg-surface px-3 py-1.5 text-xs shadow-sm">
-          <span
-            className={`inline-block size-2 shrink-0 rounded-full ${dotColors[health]}`}
-            aria-label={dotLabels[health]}
-            title={dotLabels[health]}
-          />
-          <span className="font-medium text-ink tabular-nums font-mono">
-            {API_BASE_URL}
-          </span>
-        </div>
-      </div>
+    <header className="on-ink flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-ink px-5 py-4 text-white sm:px-10">
+      <p className="flex items-center gap-3 text-xl font-semibold tracking-[-.02em]">
+        <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true">
+          {ATS_LEVELS.map((l, i) => (
+            <rect key={l.category} y={i * 5} width={26 - i * 4} height="4" rx="1" fill={l.bg} />
+          ))}
+        </svg>
+        Aegis-MD
+      </p>
+      <p className="flex items-center gap-2.5 text-[15px]" role="status" title={API_BASE_URL}>
+        <span className={`size-2.5 rounded-full ${dotColors[health]}`} />
+        {dotLabels[health]}
+        <span className="hidden text-mist sm:inline">{API_BASE_URL}</span>
+      </p>
     </header>
   )
 }

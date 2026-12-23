@@ -1,73 +1,24 @@
-import { motion } from 'framer-motion'
+import { ATS_LEVELS, timeTarget } from '../lib/ats'
 import type { ATSCategory, ATSCard } from '../types/triage'
-
-const atsStyles: Record<ATSCategory, { bg: string; text: string; ring: string; border: string; dot: string }> = {
-  'ATS-1': {
-    bg: 'bg-red-50',
-    text: 'text-red-700',
-    ring: 'ring-red-200',
-    border: 'border-l-red-600',
-    dot: 'bg-red-600',
-  },
-  'ATS-2': {
-    bg: 'bg-orange-50',
-    text: 'text-orange-700',
-    ring: 'ring-orange-200',
-    border: 'border-l-orange-500',
-    dot: 'bg-orange-500',
-  },
-  'ATS-3': {
-    bg: 'bg-amber-50',
-    text: 'text-amber-700',
-    ring: 'ring-amber-200',
-    border: 'border-l-amber-500',
-    dot: 'bg-amber-500',
-  },
-  'ATS-4': {
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    ring: 'ring-emerald-200',
-    border: 'border-l-emerald-500',
-    dot: 'bg-emerald-500',
-  },
-  'ATS-5': {
-    bg: 'bg-blue-50',
-    text: 'text-blue-700',
-    ring: 'ring-blue-200',
-    border: 'border-l-blue-500',
-    dot: 'bg-blue-500',
-  },
-}
 
 interface ATSBadgeProps {
   category: ATSCategory
   card?: ATSCard
 }
 
+/** The assigned level: one large band in that level's colour. */
 export function UrgencyBadge({ category, card }: ATSBadgeProps) {
-  const s = atsStyles[category]
-  const label = card?.label ?? category
-  const time = card?.time_target_min
-  const timeText = time !== undefined
-    ? time === 0 ? 'Immediate' : `${time} min`
-    : undefined
-
+  const level = ATS_LEVELS.find(l => l.category === category)!
   return (
-    <motion.span
-      layout
-      className={`inline-flex items-center gap-2 rounded-xl border-l-[3px] px-3 py-1.5 text-xs font-semibold ring-1 ring-inset font-sans ${s.bg} ${s.text} ${s.ring} ${s.border}`}
-      whileHover={{ scale: 1.04 }}
-    >
-      <span className={`size-1.5 rounded-full ${s.dot} ${category === 'ATS-1' ? 'animate-ping' : ''}`} />
-      <span>{category}</span>
-      <span className="text-muted/60">·</span>
-      <span>{label}</span>
-      {timeText && (
-        <>
-          <span className="text-muted/60">·</span>
-          <span className={category === 'ATS-1' ? 'font-bold' : ''}>{timeText}</span>
-        </>
+    <div className="rounded-xl p-6 text-white" style={{ background: level.bg }}>
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-lg font-semibold">{category}</span>
+        {card && <span className="text-lg font-semibold">{timeTarget(card.time_target_min)}</span>}
+      </div>
+      <p className="mt-6 text-[44px] font-bold leading-none tracking-[-.04em] sm:text-[52px]">{card?.label ?? category}</p>
+      {card && (
+        <p className="mt-3">{card.time_target_min === 0 ? 'Needs treatment now' : 'Longest wait before treatment, by the scale'}</p>
       )}
-    </motion.span>
+    </div>
   )
 }

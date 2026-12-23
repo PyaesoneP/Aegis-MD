@@ -24,10 +24,9 @@ const mockResponse: TriageResponse = {
 }
 
 describe('ResponsePreview', () => {
-  it('renders loading skeletons when no response and loading', () => {
+  it('says what is happening while loading', () => {
     render(<ResponsePreview response={null} loading={true} />)
-    // Skeleton labels should be visible
-    expect(screen.getByText(/Reviewing chief complaint/i)).toBeTruthy()
+    expect(screen.getByText(/Reviewing the complaint/i)).toBeTruthy()
   })
 
   it('renders ATS category card when response present', () => {
@@ -54,13 +53,12 @@ describe('ResponsePreview', () => {
 
   it('renders latency info', () => {
     const { container } = render(<ResponsePreview response={mockResponse} loading={false} />)
-    // The component renders the latency formatted — just verify container has content
-    expect(container.textContent).toBeTruthy()
+    expect(container.textContent).toContain('1.2 s')
   })
 
   it('renders confidence indicator', () => {
     const { container } = render(<ResponsePreview response={mockResponse} loading={false} />)
-    expect(container.textContent).toBeTruthy()
+    expect(container.textContent).toMatch(/Model confidence\s*high/)
   })
 
   it('handles null vision_result gracefully', () => {
@@ -79,10 +77,11 @@ describe('ResponsePreview', () => {
       },
     }
     const { container } = render(<ResponsePreview response={withVision} loading={false} />)
-    expect(container.textContent).toBeTruthy()
+    expect(container.textContent).toContain('Low-Risk, 85% confidence')
+    expect(container.textContent).toContain('Benign-appearing nevus.')
   })
 
-  it('renders nothing when response is null and not loading', () => {
+  it('shows the scale when response is null and not loading', () => {
     const { container } = render(<ResponsePreview response={null} loading={false} />)
     // The section should still render (it's the container) but content is minimal
     expect(container.querySelector('section')).toBeTruthy()
