@@ -87,19 +87,21 @@ Found a safety problem or a way around the filter? Please open an issue.
 | [Tests](docs/testing.md) | What the 478 backend and 43 frontend tests cover, and CI |
 
 <details>
-<summary>Recordings of the app running on a GPU (earlier interface)</summary>
+<summary>Three cases answered by the model</summary>
 
-**A severe case, rated for immediate attention**
+MedGemma 4B ran on a laptop GPU, with four of the listed guidelines loaded. The patients are invented.
 
-![Recording of a severe asthma case and its triage result](assets/aegis-MD_ats_1.gif)
+**A severe allergic reaction, rated for immediate attention.** The model chose ATS-2 and the safety rules raised it to ATS-1.
+
+![Result for a severe allergic reaction: ATS-1, Resuscitation, with the reasons and three cited pages](docs/images/result-severe.webp)
 
 **An elderly patient with a fever, rated ATS-3**
 
-![Recording of a febrile elderly patient's triage result with citations](assets/aegis-MD_ats_3.gif)
+![Result for an elderly patient with a fever: ATS-3, Urgent, with the reasons and three cited pages](docs/images/result-urgent.webp)
 
-**Text and an X-ray together**
+**Text and an X-ray together, rated ATS-2.** The model understated the X-ray: both lower leg bones are broken, and it reported one possible incomplete fracture at low risk. The rating came from the pain score and the patient being unable to walk. The X-ray is a [public-domain image](https://commons.wikimedia.org/wiki/File:Tibia_and_fibula_fracture.jpg).
 
-![Recording of an X-ray analysed alongside the text intake](assets/aegis-MD_vision.gif)
+![Result for a leg injury with an X-ray attached: ATS-2, Emergency, with a separate image assessment](docs/images/result-image.webp)
 
 </details>
 
