@@ -1,7 +1,5 @@
-import { useState, useRef, useEffect, type ChangeEvent } from 'react'
-import { motion } from 'framer-motion'
+import { useState, useRef, useEffect, type ChangeEvent, type ReactNode } from 'react'
 import type { TriageFormData, Vitals, ComorbidityFlags, Onset, ArrivalMode, AVPU, Mechanism, PregnancyStatus } from '../types/triage'
-import { useMagnetic } from '../hooks/useMagnetic'
 
 const MAX_COMPLAINT = 150
 const MAX_ALLERGIES = 200
@@ -44,7 +42,6 @@ export function TriageForm({ onSubmit, onClear, loading, apiError }: TriageFormP
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const fileRef = useRef<HTMLInputElement | null>(null)
-  const magnetic = useMagnetic()
 
   useEffect(() => {
     return () => { if (imagePreview) URL.revokeObjectURL(imagePreview) }
@@ -121,328 +118,200 @@ export function TriageForm({ onSubmit, onClear, loading, apiError }: TriageFormP
   }
 
   const displayError = validationError ?? apiError
-  const charRatio = complaint.length / MAX_COMPLAINT
-  const counterColor = charRatio > 0.9 ? 'text-critical' : charRatio > 0.75 ? 'text-warning' : 'text-muted'
-
-  const showPregnancy = sex === 'female'
-  const showMechanism = true
 
   return (
-    <section className="glass rounded-3xl p-6 shadow-card border-t-2 border-t-accent">
-      <div className="mb-8">
-        <h2 className="text-2xl font-bold tracking-tight text-ink font-display">
-          ED Triage Intake
-        </h2>
-        <p className="mt-1.5 text-sm text-muted font-sans">
-          Designed for 2-5 minute triage assessment. Complete all required fields.
-        </p>
-      </div>
+    <section className="mx-auto max-w-[780px]">
+      <h1 className="text-[38px] font-semibold leading-none tracking-[-.04em] sm:text-[48px]">ED Triage Intake</h1>
+      <p className="mt-4 text-muted">Fields marked * are required. Research prototype, not for clinical use.</p>
 
-      <form className="grid gap-7" onSubmit={handleSubmit} noValidate>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="chief-complaint" className="text-sm font-semibold text-ink font-sans">
-            Chief Complaint <span className="text-critical">*</span>
-          </label>
-          <textarea
-            id="chief-complaint"
-            aria-label="Chief complaint"
-            aria-describedby="complaint-counter complaint-error"
-            aria-invalid={!!validationError?.startsWith('Chief complaint') || undefined}
-            value={complaint}
-            onChange={e => setComplaint(e.target.value)}
-            className="min-h-[80px] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted transition-all duration-200 focus:border-accent/40 focus:outline-none focus:shadow-glow"
-            maxLength={MAX_COMPLAINT}
-            placeholder="e.g. 65M, central chest pain radiating to jaw, onset 40 min ago, diaphoretic"
-          />
-          <div id="complaint-counter" className={'text-xs tabular-nums ' + counterColor}>
-            {complaint.length}/{MAX_COMPLAINT}
-          </div>
-        </div>
-
-        <fieldset className="border-0 p-0">
-          <legend className="text-sm font-semibold text-ink font-sans mb-3">Vitals</legend>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
-            <VitalInput label="HR" unit="bpm" value={vitals.hr} onChange={v => setVital('hr', v)} hint="60-100" />
-            <VitalInput label="RR" unit="/min" value={vitals.rr} onChange={v => setVital('rr', v)} hint="12-20" />
-            <VitalInput label="SpO2" unit="%" value={vitals.spo2} onChange={v => setVital('spo2', v)} hint=">=95" />
-            <VitalInput label="Temp" unit="C" value={vitals.temp} onChange={v => setVital('temp', v)} hint="36.1-37.2" />
-            <VitalInput label="BP Sys" unit="mmHg" value={vitals.bp_systolic} onChange={v => setVital('bp_systolic', v)} hint="100-140" />
-            <VitalInput label="BP Dia" unit="mmHg" value={vitals.bp_diastolic} onChange={v => setVital('bp_diastolic', v)} hint="60-90" />
-          </div>
-        </fieldset>
-
-        <div className="grid grid-cols-2 gap-4">
+      <form className="mt-10 grid grid-cols-1 gap-12" onSubmit={handleSubmit} noValidate>
+        <Group title="The patient">
           <div>
-            <label htmlFor="triage-age" className="text-sm font-semibold text-ink font-sans">
-              Age <span className="text-critical">*</span>
-            </label>
-            <input
-              id="triage-age"
-              type="number"
-              min={0} max={130}
-              value={age}
-              onChange={e => setAge(e.target.value === '' ? '' : Number(e.target.value))}
-              className="mt-1.5 w-full rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-muted transition-all duration-200 focus:border-accent/40 focus:outline-none focus:shadow-glow"
-              placeholder="e.g. 65"
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="chief-complaint" className="label">Chief complaint *</label>
+              <span id="complaint-counter" className={'text-sm tabular-nums ' + (complaint.length > MAX_COMPLAINT * 0.9 ? 'font-semibold text-alert' : 'text-muted')}>
+                {complaint.length}/{MAX_COMPLAINT}
+              </span>
+            </div>
+            <textarea
+              id="chief-complaint"
+              aria-label="Chief complaint"
+              aria-describedby="complaint-counter"
+              aria-invalid={!!validationError?.startsWith('Chief complaint') || undefined}
+              value={complaint}
+              onChange={e => setComplaint(e.target.value)}
+              className="input min-h-[96px] text-lg"
+              maxLength={MAX_COMPLAINT}
+              placeholder="e.g. central chest pain radiating to jaw, onset 40 min ago, diaphoretic"
             />
           </div>
-          <div>
-            <label className="text-sm font-semibold text-ink font-sans block mb-1.5">
-              Sex <span className="text-critical">*</span>
-            </label>
-            <div className="flex gap-1.5">
-              {(['male', 'female'] as const).map(opt => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setSex(sex === opt ? '' : opt)}
-                  className={'flex-1 rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-150 ' +
-                    (sex === opt ? 'bg-accent text-white border-accent shadow-sm' : 'bg-surface text-ink border-border hover:bg-canvas hover:border-accent/30')}
-                >
-                  {opt.charAt(0).toUpperCase() + opt.slice(1)}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <label htmlFor="triage-age" className="label">Age *</label>
+              <input
+                id="triage-age"
+                type="number"
+                inputMode="numeric"
+                min={0} max={130}
+                value={age}
+                onChange={e => setAge(e.target.value === '' ? '' : Number(e.target.value))}
+                className="input"
+                placeholder="e.g. 65"
+              />
+            </div>
+            <Choices label="Sex *" options={['Male', 'Female']} value={sex && sex[0].toUpperCase() + sex.slice(1)} onChange={v => setSex(v.toLowerCase() as 'male' | 'female' | '')} fill />
+          </div>
+          {sex === 'female' && (
+            <Choices label="Pregnancy" options={['Yes', 'No', 'Unknown']} value={pregnancy} onChange={v => setPregnancy(v as PregnancyStatus | '')} />
+          )}
+          <div role="group" aria-labelledby="pain-label">
+            <span id="pain-label" className="label">Pain score *</span>
+            <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11">
+              {Array.from({ length: 11 }, (_, i) => (
+                <button key={i} type="button" aria-pressed={painScore === i} onClick={() => setPainScore(i)} className="choice !px-0 tabular-nums">
+                  {i}
                 </button>
               ))}
             </div>
+            <div className="mt-2 flex justify-between text-sm text-muted"><span>No pain</span><span>Worst possible</span></div>
           </div>
-        </div>
+        </Group>
 
-        <div>
-          <label className="text-sm font-semibold text-ink font-sans block mb-1.5">
-            Pain Score (0-10) <span className="text-critical">*</span>
-          </label>
-          <div className="flex gap-0.5 flex-wrap">
-            {Array.from({ length: 11 }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setPainScore(i)}
-                className={'min-w-[2.5rem] rounded-lg border px-2 py-1.5 text-xs font-semibold transition-all duration-150 ' +
-                  (painScore === i
-                    ? 'bg-accent text-white border-accent shadow-sm scale-105'
-                    : 'bg-surface text-ink border-border hover:bg-canvas hover:border-accent/30')}
-              >
-                {i}
-              </button>
+        <Group title="Vital signs" note="Usual adult range under each">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+            {VITALS.map(v => (
+              <div key={v.key} className="min-w-0">
+                <label htmlFor={'vital-' + v.key} className="label">{v.label}</label>
+                <div className="relative">
+                  <input
+                    id={'vital-' + v.key}
+                    type="number"
+                    inputMode="decimal"
+                    step={v.key === 'temp' ? 0.1 : 1}
+                    value={vitals[v.key] ?? ''}
+                    onChange={e => setVital(v.key, e.target.value)}
+                    aria-describedby={'range-' + v.key}
+                    className="input pr-16 text-lg tabular-nums"
+                  />
+                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted">{v.unit}</span>
+                </div>
+                <span id={'range-' + v.key} className="mt-1.5 block text-sm text-muted">{v.range}</span>
+              </div>
             ))}
           </div>
-        </div>
+          <Choices label="Consciousness (AVPU)" options={['Alert', 'Verbal', 'Pain', 'Unresponsive']} value={consciousness} onChange={v => setConsciousness(v as AVPU | '')} />
+        </Group>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <ButtonGroup
-            label="Onset"
-            options={['<1 hour', '1-6 hours', '6-24 hours', '>24 hours']}
-            value={onset}
-            onChange={v => setOnset(v as Onset | '')}
-          />
-          <ButtonGroup
-            label="Arrival Mode"
-            options={['Ambulatory', 'Wheelchair', 'Stretcher', 'Ambulance']}
-            value={arrivalMode}
-            onChange={v => setArrivalMode(v as ArrivalMode | '')}
-          />
-        </div>
+        <Group title="How it started">
+          <Choices label="Onset" options={['<1 hour', '1-6 hours', '6-24 hours', '>24 hours']} value={onset} onChange={v => setOnset(v as Onset | '')} />
+          <Choices label="Arrival" options={['Ambulatory', 'Wheelchair', 'Stretcher', 'Ambulance']} value={arrivalMode} onChange={v => setArrivalMode(v as ArrivalMode | '')} />
+          <Choices label="Mechanism, if trauma" options={['Fall', 'MVA', 'Assault', 'Penetrating', 'Other']} value={mechanism} onChange={v => setMechanism(v as Mechanism | '')} />
+        </Group>
 
-        <ButtonGroup
-          label="Consciousness (AVPU)"
-          options={['Alert', 'Verbal', 'Pain', 'Unresponsive']}
-          value={consciousness}
-          onChange={v => setConsciousness(v as AVPU | '')}
-        />
-
-        {showMechanism && (
-          <ButtonGroup
-            label="Mechanism (if trauma)"
-            options={['Fall', 'MVA', 'Assault', 'Penetrating', 'Other']}
-            value={mechanism}
-            onChange={v => setMechanism(v as Mechanism | '')}
-          />
-        )}
-
-        <fieldset className="border-0 p-0">
-          <legend className="text-sm font-semibold text-ink font-sans mb-2">
-            Risk Modifiers
-          </legend>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {([
-              ['cardiac_disease', 'Cardiac disease'],
-              ['diabetes_mellitus', 'Diabetes mellitus'],
-              ['respiratory_disease', 'Respiratory disease'],
-              ['immunocompromised', 'Immunocompromised'],
-              ['anticoagulants', 'Anticoagulants'],
-              ['renal_disease', 'Renal disease'],
-            ] as [keyof ComorbidityFlags, string][]).map(([key, label]) => (
-              <label
-                key={key}
-                className={'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-150 cursor-pointer select-none ' +
-                  (comorbidities[key]
-                    ? 'bg-accent-subtle border-accent/40 text-ink'
-                    : 'bg-surface border-border text-muted hover:border-accent/20 hover:text-ink')}
-              >
-                <input
-                  type="checkbox"
-                  checked={!!comorbidities[key]}
-                  onChange={() => toggleComorbidity(key)}
-                  className="sr-only"
-                />
-                <span className={'size-3.5 rounded border-2 flex items-center justify-center transition-all ' +
-                  (comorbidities[key] ? 'bg-accent border-accent' : 'border-muted/40')}>
-                  {comorbidities[key] && (
-                    <svg className="size-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={4}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                  )}
-                </span>
-                {label}
-              </label>
-            ))}
+        <Group title="Risks">
+          <fieldset>
+            <legend className="label">Conditions and medicines</legend>
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              {RISKS.map(([key, label]) => (
+                <label key={key} className="flex min-h-[46px] cursor-pointer items-center gap-3 border-b border-line">
+                  <input type="checkbox" checked={!!comorbidities[key]} onChange={() => toggleComorbidity(key)} className="size-5 accent-ink" />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label htmlFor="triage-allergies" className="label">Known allergies</label>
+            <input id="triage-allergies" type="text" value={allergies} onChange={e => setAllergies(e.target.value)} maxLength={MAX_ALLERGIES} className="input" placeholder="e.g. penicillin, latex" />
           </div>
-        </fieldset>
-
-        {showPregnancy && (
-          <ButtonGroup
-            label="Pregnancy"
-            options={['Yes', 'No', 'Unknown']}
-            value={pregnancy}
-            onChange={v => setPregnancy(v as PregnancyStatus | '')}
-          />
-        )}
+          <div>
+            <label htmlFor="triage-image" className="label">Image</label>
+            <div className="flex flex-wrap items-center gap-4">
+              <input
+                ref={fileRef}
+                id="triage-image"
+                type="file"
+                accept="image/png,image/jpeg"
+                aria-describedby="image-limits"
+                onChange={handleFileChange}
+                className="max-w-full text-muted file:mr-4 file:min-h-[44px] file:cursor-pointer file:rounded-lg file:border-0 file:bg-field file:px-5 file:font-medium file:text-ink hover:file:bg-line"
+              />
+              {imagePreview && (
+                <div className="flex items-center gap-4">
+                  <img src={imagePreview} alt="Selected" className="h-24 rounded-lg object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => { setImage(null); setImagePreview(null); if (fileRef.current) fileRef.current.value = '' }}
+                    className="choice"
+                  >
+                    Remove image
+                  </button>
+                </div>
+              )}
+            </div>
+            <p id="image-limits" className="mt-1.5 text-sm text-muted">JPEG or PNG, up to 5 MB</p>
+          </div>
+        </Group>
 
         <div>
-          <label htmlFor="triage-image" className="text-sm font-medium text-ink font-sans">
-            Image <span className="font-normal text-muted"> - optional, JPEG/PNG, max 5 MB</span>
-          </label>
-          <input
-            ref={fileRef}
-            id="triage-image"
-            type="file"
-            accept="image/png,image/jpeg"
-            onChange={handleFileChange}
-            className="mt-2 text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-xl file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink file:shadow-sm file:transition-all hover:file:bg-canvas hover:file:shadow-md"
-          />
-          {imagePreview && (
-            <motion.div
-              className="relative mt-3 inline-block"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.2 }}
-            >
-              <img src={imagePreview} alt="Preview" className="max-h-32 rounded-xl border border-border object-cover" />
-              <button
-                type="button"
-                onClick={() => { setImage(null); setImagePreview(null); if (fileRef.current) fileRef.current.value = '' }}
-                className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-critical text-white text-xs shadow-sm"
-              >
-                X
-              </button>
-            </motion.div>
+          {displayError && (
+            <p className="mb-5 rounded-lg bg-[#fdecea] px-5 py-3.5 font-medium text-alert" role="alert">{displayError}</p>
           )}
+          <div className="flex gap-3">
+            <button type="submit" disabled={loading} className="min-h-[58px] flex-1 rounded-lg bg-ink px-6 text-lg font-semibold text-white transition-colors hover:bg-ink-3 disabled:cursor-progress disabled:bg-ink-3">
+              {loading ? 'Assessing…' : 'Submit triage'}
+            </button>
+            <button type="button" onClick={handleClear} className="choice px-7">Clear</button>
+          </div>
         </div>
-
-        <div>
-          <label htmlFor="triage-allergies" className="text-sm font-medium text-ink font-sans">
-            Known Allergies <span className="font-normal text-muted"> - optional</span>
-          </label>
-          <input
-            id="triage-allergies"
-            type="text"
-            value={allergies}
-            onChange={e => setAllergies(e.target.value)}
-            maxLength={MAX_ALLERGIES}
-            className="mt-1.5 w-full rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-muted transition-all duration-200 focus:border-accent/40 focus:outline-none focus:shadow-glow"
-            placeholder="e.g. penicillin, latex"
-          />
-        </div>
-
-        {displayError && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-xl bg-critical-subtle border border-critical/20 px-4 py-2.5 text-sm text-critical font-medium"
-            role="alert"
-          >
-            {displayError}
-          </motion.div>
-        )}
-
-        <div className="flex items-center gap-3 pt-1">
-          <motion.button
-            ref={magnetic.ref}
-            type="submit"
-            disabled={loading}
-            whileHover={{ scale: loading ? 1 : 1.02 }}
-            whileTap={{ scale: loading ? 1 : 0.98 }}
-            style={{ x: magnetic.x, y: magnetic.y }}
-            onMouseMove={magnetic.onMouseMove}
-            onMouseLeave={magnetic.onMouseLeave}
-            className="flex-1 rounded-2xl bg-accent px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-accent-hover hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Assessing...' : 'Submit Triage'}
-          </motion.button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="rounded-2xl border border-border bg-surface px-5 py-3 text-sm font-medium text-muted transition-all duration-200 hover:text-ink hover:border-ink/20"
-          >
-            Clear
-          </button>
-        </div>
-
       </form>
     </section>
   )
 }
 
-function VitalInput({
-  label, unit, value, onChange, hint,
-}: {
-  label: string
-  unit: string
-  value: number | undefined
-  onChange: (v: string) => void
-  hint: string
-}) {
-  const displayValue = value !== undefined ? String(value) : ''
+const VITALS: { key: keyof Vitals; label: string; unit: string; range: string }[] = [
+  { key: 'hr', label: 'Heart rate', unit: 'bpm', range: '60 to 100' },
+  { key: 'rr', label: 'Breathing rate', unit: '/min', range: '12 to 20' },
+  { key: 'spo2', label: 'SpO₂', unit: '%', range: '95 or more' },
+  { key: 'temp', label: 'Temperature', unit: '°C', range: '36.1 to 37.2' },
+  { key: 'bp_systolic', label: 'BP systolic', unit: 'mmHg', range: '100 to 140' },
+  { key: 'bp_diastolic', label: 'BP diastolic', unit: 'mmHg', range: '60 to 90' },
+]
+
+const RISKS: [keyof ComorbidityFlags, string][] = [
+  ['cardiac_disease', 'Cardiac disease'],
+  ['diabetes_mellitus', 'Diabetes mellitus'],
+  ['respiratory_disease', 'Respiratory disease'],
+  ['immunocompromised', 'Immunocompromised'],
+  ['anticoagulants', 'Anticoagulants'],
+  ['renal_disease', 'Renal disease'],
+]
+
+function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col">
-      <label className="text-xs font-medium text-muted font-sans mb-1 flex items-baseline gap-1">
-        {label}
-        <span className="text-[10px] text-muted/60">{unit}</span>
-      </label>
-      <input
-        type="number"
-        value={displayValue}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/40 transition-all duration-200 focus:border-accent/40 focus:outline-none focus:shadow-glow"
-        placeholder={hint}
-      />
-      <span className="text-[10px] text-muted/50 mt-0.5">Norm: {hint}</span>
-    </div>
+    <section className="border-t-2 border-ink pt-5">
+      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6">
+        <h2 className="text-[22px] font-semibold tracking-[-.02em]">{title}</h2>
+        {note && <span className="text-sm text-muted">{note}</span>}
+      </div>
+      <div className="grid grid-cols-1 gap-7">{children}</div>
+    </section>
   )
 }
 
-function ButtonGroup({
-  label, options, value, onChange,
-}: {
+function Choices({ label, options, value, onChange, fill = false }: {
   label: string
   options: string[]
   value: string
   onChange: (v: string) => void
+  fill?: boolean
 }) {
   return (
-    <div>
-      <label className="text-sm font-semibold text-ink font-sans block mb-1.5">{label}</label>
+    <div role="group" aria-label={label.replace(' *', '')}>
+      <span className="label">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {options.map(opt => (
-          <button
-            key={opt}
-            type="button"
-            onClick={() => onChange(value === opt ? '' : opt)}
-            className={'rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-150 ' +
-              (value === opt
-                ? 'bg-accent text-white border-accent shadow-sm'
-                : 'bg-surface text-ink border-border hover:bg-canvas hover:border-accent/30')}
-          >
+          <button key={opt} type="button" aria-pressed={value === opt} onClick={() => onChange(value === opt ? '' : opt)} className={'choice ' + (fill ? 'min-h-[48px] flex-1' : '')}>
             {opt}
           </button>
         ))}

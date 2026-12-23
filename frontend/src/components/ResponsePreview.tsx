@@ -1,195 +1,90 @@
-import { motion, AnimatePresence } from 'framer-motion'
+import type { ReactNode } from 'react'
+import { ATS_LEVELS, timeTarget } from '../lib/ats'
 import type { TriageResponse } from '../types/triage'
 import { UrgencyBadge } from './UrgencyBadge'
-import { SkeletonCard } from './SkeletonCard'
 
 interface ResponsePreviewProps {
   response: TriageResponse | null
   loading: boolean
 }
 
-const cardVariants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { delay: i * 0.08, duration: 0.3, ease: 'easeOut' as const },
-  }),
-}
-
-const loadingStages = [
-  { label: 'Reviewing chief complaint…', colSpan: '' as string },
-  { label: 'Assessing vitals…', colSpan: 'lg:col-span-2' as string },
-  { label: 'Cross-referencing guidelines…', colSpan: '' as string },
-  { label: 'Generating triage card…', colSpan: 'lg:col-span-2' as string },
-]
-
-const loadingCardVariants = {
-  hidden: { opacity: 0, y: 6 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { delay: i * 0.35, duration: 0.35, ease: 'easeOut' as const },
-  }),
-}
-
-function LoadingSequence() {
+function Row({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <AnimatePresence>
-      <motion.div key="loading-sequence" className="contents">
-        {loadingStages.map((stage, i) => (
-          <motion.div
-            key={stage.label}
-            custom={i}
-            variants={loadingCardVariants}
-            initial="hidden"
-            animate="visible"
-            className={stage.colSpan || undefined}
-          >
-            <SkeletonCard label={stage.label} />
-          </motion.div>
-        ))}
-      </motion.div>
-    </AnimatePresence>
+    <div className="border-t border-ink-3 py-5">
+      <h3 className="mb-1.5 text-[15px] font-medium text-mist">{title}</h3>
+      {children}
+    </div>
   )
 }
 
 export function ResponsePreview({ response, loading }: ResponsePreviewProps) {
-  const showSkeletons = !response
-
+  const result = response?.triage_result
+  const vision = response?.vision_result
   return (
-    <section
-      className="glass relative overflow-hidden rounded-3xl p-8 shadow-card border-t-2 border-t-accent"
-      aria-live="polite"
-      aria-busy={loading || undefined}
-    >
-      {/* Progress bar — only visible during loading */}
-      {loading && (
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-accent/15" aria-hidden="true">
-          <motion.div
-            className="h-full bg-gradient-to-r from-accent to-accent-hover"
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 5, ease: 'easeOut' }}
-            style={{ transformOrigin: 'left' }}
-          />
-        </div>
+    <section aria-live="polite" aria-busy={loading || undefined}>
+      <h2 tabIndex={-1} className="mb-6 text-[30px] font-semibold leading-tight tracking-[-.03em] !outline-none">
+        {loading ? 'Assessing' : result ? 'Suggested category' : 'Where will this patient land?'}
+      </h2>
+
+      {!result && (
+        <>
+          <ol className="grid gap-1.5">
+            {ATS_LEVELS.map((l, i) => (
+              <li
+                key={l.category}
+                className={`flex items-center justify-between rounded-lg px-5 font-semibold ${loading ? 'animate-scan' : ''}`}
+                style={{ background: l.bg, width: `${100 - i * 9}%`, minHeight: 62, animationDelay: `${i * 0.16}s` }}
+              >
+                <span>{l.label}</span>
+                <span>{timeTarget(l.minutes)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-6 max-w-[44ch] text-mist">
+            {loading
+              ? 'Reviewing the complaint, vital signs and guidelines. This can take several seconds.'
+              : 'The Australasian Triage Scale has five levels, each with a longest wait before treatment. Submit the intake to see a suggested one.'}
+          </p>
+        </>
       )}
 
-      {/* Breathing pulse dot next to heading during loading */}
-      <div className="mb-10">
-        <h2 className="text-3xl font-bold tracking-tight text-ink font-display flex items-center gap-3">
-          {loading ? 'Processing Triage' : 'Triage Assessment'}
-          {loading && (
-            <span className="relative flex size-2.5" aria-label="Processing">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent/40" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-accent" />
-            </span>
-          )}
-        </h2>
-        <p className="mt-2 text-sm text-muted font-sans">
-          {loading
-            ? 'AI is analyzing your submission. This may take a few seconds.'
-            : 'AI-generated analysis based on submitted symptoms and context.'}
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <AnimatePresence mode="wait">
-          {showSkeletons ? (
-            loading ? (
-              <LoadingSequence key="loading-sequence" />
-            ) : (
-              <motion.div
-                key="skeletons"
-                className="contents"
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              >
-                <SkeletonCard label="Urgency" />
-                <SkeletonCard label="Rationale" className="lg:col-span-2" />
-                <SkeletonCard label="Sources" />
-                <SkeletonCard label="Disclaimer" className="lg:col-span-2" />
-              </motion.div>
-            )
-          ) : (
-            <motion.div key="content" className="contents">
-              {/* Urgency */}
-              <motion.div
-                className="glass rounded-2xl p-5 shadow-sm border-l-[3px] border-l-critical"
-                custom={0}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted font-display">
-                  ATS Category
+      {response && result && (
+        <div className="animate-settle">
+          <p className="sr-only">ATS category</p>
+          <UrgencyBadge category={result.ats_category} card={result.ats_card} />
+          <div className="mt-7">
+            <Row title="Why">
+              <p className="text-[17px] leading-relaxed">{result.rationale}</p>
+            </Row>
+            <Row title="Model confidence">
+              <p className="first-letter:uppercase">{result.confidence}</p>
+            </Row>
+            {vision && (
+              <Row title="Image assessment">
+                <p className="first-letter:uppercase">
+                  {vision.risk}
+                  {vision.confidence !== undefined && vision.confidence !== null && `, ${Math.round(vision.confidence * 100)}% confidence`}
                 </p>
-                <div className="mt-3">
-                  <UrgencyBadge
-                    category={response!.triage_result.ats_category}
-                    card={response!.triage_result.ats_card}
-                  />
-                </div>
-              </motion.div>
-
-              {/* Rationale */}
-              <motion.div
-                className="glass rounded-2xl p-5 shadow-sm lg:col-span-2"
-                custom={1}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted font-display">
-                  Rationale
-                </p>
-                <p className="mt-3 text-base leading-relaxed text-ink font-sans">
-                  {response!.triage_result.rationale}
-                </p>
-              </motion.div>
-
-              {/* Sources */}
-              <motion.div
-                className="glass rounded-2xl p-5 shadow-sm"
-                custom={2}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted font-display">
-                  Sources
-                </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {response!.triage_result.sources.map((s, i) => (
-                    <span
-                      key={i}
-                      className="inline-block rounded-full bg-accent-subtle px-2.5 py-0.5 text-xs font-medium text-accent font-mono break-all"
-                    >
-                      {s}
-                    </span>
+                {vision.rationale && <p className="mt-1 text-mist">{vision.rationale}</p>}
+              </Row>
+            )}
+            <Row title="Sources">
+              {result.sources.length > 0 ? (
+                <ul className="grid gap-1.5">
+                  {result.sources.map((s, i) => (
+                    <li key={i} className="break-words">{s}</li>
                   ))}
-                </div>
-              </motion.div>
-
-              {/* Disclaimer */}
-              <motion.div
-                className="glass rounded-2xl p-5 shadow-sm lg:col-span-2"
-                custom={3}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted font-display">
-                  Disclaimer
-                </p>
-                <p className="mt-3 text-xs leading-relaxed text-muted/80 italic font-sans">
-                  {response!.triage_result.disclaimer}
-                </p>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+                </ul>
+              ) : (
+                <p>No guideline was cited.</p>
+              )}
+            </Row>
+            <p className="border-t border-ink-3 pt-5 text-[15px] text-mist">
+              {result.disclaimer} Answered in {(response.latency_ms / 1000).toFixed(1)} s.
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
