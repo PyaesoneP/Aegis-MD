@@ -605,9 +605,9 @@ class TestGetClientIp:
                 return scope.get("client")
 
         request = FakeRequest()
-        assert get_client_ip(request) == "192.168.1.1"
+        assert get_client_ip(request, trusted_hops=1) == "192.168.1.1"
 
-    def test_x_forwarded_for_multiple_takes_first(self):
+    def test_x_forwarded_for_ignores_caller_supplied_entries(self):
         scope = {
             "type": "http",
             "headers": [(b"x-forwarded-for", b"10.0.0.1, 192.168.1.1, 172.16.0.1")],
@@ -624,7 +624,8 @@ class TestGetClientIp:
                 return scope.get("client")
 
         request = FakeRequest()
-        assert get_client_ip(request) == "10.0.0.1"
+        assert get_client_ip(request, trusted_hops=1) == "172.16.0.1"
+        assert get_client_ip(request, trusted_hops=2) == "192.168.1.1"
 
     def test_falls_back_to_client_host(self):
         from dataclasses import dataclass

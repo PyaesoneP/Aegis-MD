@@ -355,8 +355,8 @@ class TestClassifyTextTiers:
         assert result.confidence == "low"
         assert "LLM unavailable" in result.rationale
 
-    def test_ats5_rule_not_overridden_by_llm_downgrade(self, monkeypatch):
-        """ATS-5 from rules cannot be overridden — security lock."""
+    def test_llm_can_raise_an_ats5_keyword_match(self, monkeypatch):
+        """A keyword match must never hold a patient below the LLM's urgency."""
         monkeypatch.setattr(
             "app.triage.rag_response",
             lambda triage_input, rule_ats=None, vision_findings=None: RagResponse(
@@ -372,10 +372,7 @@ class TestClassifyTextTiers:
             age=30, sex="male", pain_score=0,
         )
         result = classify_text(triage_input)
-        # ATS-5 from rules, LLM says ATS-2 — rules should still take effect
-        # Because rule_ats="ATS-5" and the code says: if rule_ats != "ATS-5": ats = _highest_ats(...)
-        # So when rule_ats IS ATS-5, ats stays ATS-5 (safety lock)
-        assert result.ats_category == "ATS-5"
+        assert result.ats_category == "ATS-2"
 
     def test_escalation_note_for_age(self, monkeypatch):
         monkeypatch.setattr(

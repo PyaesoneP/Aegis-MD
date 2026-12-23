@@ -168,7 +168,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         readiness: Annotated[bool | None, Query()] = None,
     ) -> HealthResponse:
-        client_ip = get_client_ip(request)
+        client_ip = get_client_ip(request, settings.trusted_proxy_hops)
         if not request.app.state.health_limiter.allow(client_ip):
             return JSONResponse(status_code=429, content={"error": "Too many requests"})
 
@@ -222,7 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ── Metrics ──────────────────────────────────────────────────────
     @app.get("/metrics")
     async def metrics(request: Request) -> Response:
-        client_ip = get_client_ip(request)
+        client_ip = get_client_ip(request, settings.trusted_proxy_hops)
         if not request.app.state.metrics_limiter.allow(client_ip):
             return JSONResponse(status_code=429, content={"error": "Too many requests"})
         return Response(metrics_payload(), media_type="text/plain; version=0.0.4")
@@ -230,7 +230,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ── Dashboard ────────────────────────────────────────────────────
     @app.get("/dashboard", response_class=HTMLResponse)
     async def dashboard(request: Request) -> str:
-        client_ip = get_client_ip(request)
+        client_ip = get_client_ip(request, settings.trusted_proxy_hops)
         if not request.app.state.dashboard_limiter.allow(client_ip):
             return JSONResponse(status_code=429, content={"error": "Too many requests"})
         return _DASHBOARD_HTML
@@ -264,7 +264,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> TriageResponse:
         started = time.perf_counter()
         request_id = str(uuid.uuid4())
-        client_ip = get_client_ip(request)
+        client_ip = get_client_ip(request, settings.trusted_proxy_hops)
         settings_local: Settings = request.app.state.settings
         limiter: RateLimiter = request.app.state.rate_limiter
         breaker: CircuitBreaker = request.app.state.circuit_breaker

@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,6 +10,10 @@ class Settings(BaseSettings):
     # ── Networking ──────────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:5173,https://pyaesonep.github.io"
     cors_allow_headers: str = "content-type,accept,authorization,x-requested-with"
+
+    # Reverse proxies that append to X-Forwarded-For. Cloud Run (which sets
+    # K_SERVICE) adds one. 0 ignores the header, because a caller can forge it.
+    trusted_proxy_hops: int = 1 if os.getenv("K_SERVICE") else 0
 
     # ── Logging & observability ─────────────────────────────────────────
     log_dir: str = "logs"
