@@ -115,4 +115,4 @@ MedGemma 4B ran on a laptop GPU, with four of the listed guidelines loaded. The 
 
 The code is MIT; see [LICENSE](LICENSE). MedGemma has its own [terms of use](https://developers.google.com/health-ai-developer-foundations/terms), and each guideline belongs to its publisher. The project as a whole is for non-commercial research and education.
 
-Built by [Pyae Sone](https://github.com/PyaesoneP), a physician turned AI engineer, now studying computer science at SUTD.
+Built by [Pyae Sone](https://github.com/PyaesoneP), a medical student turned AI engineer, now studying computer science at SUTD.
